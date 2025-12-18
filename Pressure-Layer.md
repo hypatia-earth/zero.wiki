@@ -1,5 +1,3 @@
-# Pressure Layer
-
 Isobar contour lines showing mean sea level pressure (MSLP). Lines connect points of equal pressure, revealing weather systems - low pressure (cyclones) and high pressure (anticyclones).
 
 ![Pasted image 20251218113500](images/Pasted-image-20251218113500.png)
