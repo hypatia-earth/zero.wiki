@@ -22,6 +22,18 @@ Isobar contour lines showing mean sea level pressure (MSLP). Lines connect point
 | resolution | 1°, 2° | 2° | Grid resolution (1° = finer, more GPU) |
 | spacing | 4, 6, 8, 10 hPa | 4 | Distance between isobar levels |
 | smoothing | 0, 1, 2 | 1 | Chaikin smoothing iterations |
+| colors | mode + presets | solid white | Line color scheme (see below) |
+
+### Color Modes
+
+| Mode | Description |
+|------|-------------|
+| **Solid** | All lines same color. Presets: White, Violet (layer color), Gold, Teal |
+| **Gradient** | Blue → White → Red based on pressure. Symmetric around 1012 hPa (±36 hPa range) |
+| **Normal** | Reference pressure (1012 hPa) colored, others dimmed |
+| **Debug** | Hash-based colors for debugging (localhost only) |
+
+Color presets use oklch color space (L=0.70, C=0.18) for perceptual consistency.
 
 ### Performance Impact
 
@@ -72,7 +84,7 @@ Screen
 | `press-contour.wgsl` | `countSegments`, `generateSegments` | Marching squares algorithm |
 | `press-prefix-sum.wgsl` | `scanBlocks`, `addBlockSums` | Exclusive prefix sum |
 | `press-smooth.wgsl` | `smoothEdges` | Chaikin corner smoothing |
-| `press-render.wgsl` | `vertexMain`, `fragmentMain` | Line primitives with lighting |
+| `press-render.wgsl` | `vertexMain`, `fragmentMain` | Line primitives with color modes |
 
 ### Uniforms
 
@@ -82,7 +94,7 @@ Screen
 | ------------ | ---- | -------------------------- |
 | gridWidth    | u32  | Grid columns (360 or 180)  |
 | gridHeight   | u32  | Grid rows (180 or 90)      |
-| isovalue     | f32  | Pressure level in Pa       |
+| isovalue     | f32  | Pressure level in Pa (stored in vertex.w) |
 | earthRadius  | f32  | Sphere radius (1.0)        |
 | vertexOffset | u32  | Base index for multi-level |
 | lerp         | f32  | Interpolation factor (0-1) |
@@ -94,6 +106,18 @@ Screen
 | gridWidth/Height | u32 | Grid dimensions |
 | numCells | u32 | Total cells for edge mapping |
 | earthRadius | f32 | For re-normalization |
+
+**Render (192 bytes):**
+
+| Name | Type | Description |
+|------|------|-------------|
+| viewProj | mat4x4 | View-projection matrix |
+| eyePosition | vec3f | Camera position |
+| sunDirection | vec3f | Sun direction for lighting |
+| opacity | f32 | Line opacity |
+| colorMode | u32 | 0=solid, 1=gradient, 2=normal, 3=debug |
+| pressureMin/Max/Ref | f32 | 976/1048/1012 hPa in Pa |
+| color0/1/2 | vec4f | Mode-specific colors |
 
 ### Buffer Layout
 
@@ -119,7 +143,7 @@ Screen
 
 ## Known Issues
 
-- **Contour gaps**: Occasional missing segments in HIGH pressure areas (saddle point disambiguation)
+- **Contour gaps**: Occasional missing segments in North o NE direction from HIGHT/LOW center.
 - **1° + 2 hPa**: Combination exceeds GPU buffer binding limit (128 MB)
 
 ## Future Work

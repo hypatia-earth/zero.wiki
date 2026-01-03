@@ -1,83 +1,102 @@
-GPU slot orchestration for timestep data. Manages loading weather data into GPU buffer slots and activating the correct slots for rendering.
+GPU slot management for timestep data. Manages loading weather data into GPU buffer slots and activating the correct slots for rendering.
+
+**Key principle:** QueueService drives data fetching; SlotService manages where data goes.
+
+## Responsibilities
+
+1. **LayerStore management** - GPU buffer allocation per weather layer
+2. **ParamSlots tracking** - Which timesteps are in which slots
+3. **Shader activation** - Tell RenderService which slots to use
+4. **Data receipt** - Accept decoded data from QueueService
 
 ## User Interactions
 
-SlotService reacts to changes in `OptionsService.options` signal. These changes originate from:
+SlotService reacts to changes in `StateService.viewState` and `OptionsService.options` signals.
 
 ### Keyboard
 
-| Input | Action | Effect on SlotService |
-|-------|--------|----------------------|
-| Arrow Left/Right | ±1 hour | Computes new wanted timesteps, triggers fetch if missing |
-| Shift + Arrow | ±10 minutes | Same as above |
-| Alt + Arrow | ±24 hours | Same as above |
+| Input | Action | Effect |
+|-------|--------|--------|
+| Arrow Left/Right | ±1 hour | StateService.setTime() → QueueService fetches missing |
+| Shift + Arrow | ±10 minutes | Same |
+| Alt + Arrow | ±24 hours | Same |
 
-Source: `keyboard-service.ts` → `optionsService.update(d => { d.viewState.time = newTime })`
+Source: `keyboard-service.ts` → `stateService.setTime(newTime)`
 
 ### Mouse (Timebar)
 
-| Input | Action | Effect on SlotService |
-|-------|--------|----------------------|
-| Click on timebar | Jump to time | Updates `viewState.time` |
-| Drag on timebar | Scrub time | Updates `viewState.time` continuously |
+| Input | Action | Effect |
+|-------|--------|--------|
+| Click on timebar | Jump to time | Updates `stateService.viewState.time` |
+| Drag on timebar | Scrub time | Updates time continuously |
 
-Source: `timebar-panel.ts` → `optionsService.update(d => { d.viewState.time = time })`
-
-### Touch
-
-Timebar does not have touch support yet.
+Source: `timebar-panel.ts` → `stateService.setTime(time)`
 
 ### Options (UI Panels)
 
-| Option | Source | Effect on SlotService |
-|--------|--------|----------------------|
-| `layer.enabled` | Layers panel toggle | Starts/stops fetching for layer |
+| Option | Source | Effect |
+|--------|--------|--------|
+| `layer.enabled` | Layers panel toggle | QueueService starts/stops fetching |
 | `gpu.timeslotsPerLayer` | Options dialog | Resizes LayerStores and ParamSlots |
-| `pressure.resolution` | Options dialog | Triggers regrid via RenderService callback |
-
-## Reactive Effects
-
-SlotService sets up these effects in constructor:
-
-1. **Main effect** (line 98): Watches `viewState.time` and `layer.enabled`
-   - Computes wanted timesteps for each enabled layer
-   - Activates shader if data ready
-
-2. **Resize effect** (line 129): Watches `gpu.timeslotsPerLayer`
-   - Resizes LayerStores (grow preserves data, shrink clears)
-   - Grows/recreates ParamSlots
-
-3. **Per-param subscriptions** (line 118): Watches `ps.wanted` signal
-   - Debounced fetch trigger (200ms)
-   - Only runs after bootstrap complete
+| `pressure.resolution` | Options dialog | Triggers regrid via RenderService |
 
 ## Data Flow
 
 ```
-User Input
+Time/Options change
     ↓
-OptionsService.update()
+StateService.viewState / OptionsService.options
     ↓
-options signal changes
+QueueService.qsParams (computed)
     ↓
-SlotService effect runs
+QueueService.onParamChange()
     ↓
-computeWanted() → WantedState
+TimestepService.getWindowTasks()
     ↓
-activateIfReady() → shader activation
+WorkerPool.fetch() → WASM decode
     ↓
-ps.wanted.value = wanted
+SlotService.receiveData(layer, timestep, slabIndex, data)
     ↓
-debounced subscription
+LayerStore.upload() → GPU buffer
     ↓
-fetchMissing() → QueueService
+SlotService.activateIfReady()
+    ↓
+RenderService.setLayerSlots()
 ```
+
+## Architecture
+
+```
+┌─────────────────────────────────────────────────────────┐
+│ SlotService                                             │
+│                                                         │
+│  ┌─────────────┐    ┌─────────────┐                     │
+│  │ ParamSlots  │    │ LayerStore  │                     │
+│  │ (per layer) │    │ (per layer) │                     │
+│  │             │    │             │                     │
+│  │ - wanted    │    │ - GPU bufs  │                     │
+│  │ - loaded    │    │ - upload()  │                     │
+│  │ - slot map  │    │ - getSlot() │                     │
+│  └─────────────┘    └─────────────┘                     │
+│                                                         │
+│  receiveData() ──────► upload ──────► activateIfReady() │
+└─────────────────────────────────────────────────────────┘
+```
+
+## Slot Management
+
+- **8 slots per layer** (configurable via options)
+- **Sliding window** around current time
+- **LRU eviction** for out-of-window timesteps
+- **Multi-slab support** - wind has U+V slabs per timestep
 
 ## Related Services
 
-- **OptionsService**: Source of all reactive state
-- **TimestepService**: Timestep URL/date conversions
-- **QueueService**: Handles actual data fetching
-- **RenderService**: Receives activated slot data
-- **LayerStore**: Per-layer GPU buffer management
-- **ParamSlots**: Per-layer slot state tracking
+| Service | Relationship |
+|---------|-------------|
+| **StateService** | Source of view time |
+| **OptionsService** | Layer enables, slot count |
+| **QueueService** | Calls `receiveData()` with decoded data |
+| **TimestepService** | Timestep URL/date conversions |
+| **RenderService** | Receives activated slot info |
+| **ConfigService** | Layer/param definitions |
