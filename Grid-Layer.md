@@ -143,6 +143,19 @@ let nearestLat = round(latDeg / spacing) * spacing;
 
 - Label overlap possible at LoD 4 on small screens
 - No labels rendered at exact poles (±90° latitude)
+- **Mobile performance**: Grid adds ~35ms per frame on iPad mini when zoomed in. Fragment shader runs for every pixel even though only ~1-3% are near grid lines. GPU warp divergence prevents early-out optimization from helping.
+
+## Optimization Ideas
+
+The fragment shader approach produces perfect results (no z-fighting, smooth corners) but is expensive on mobile. Potential optimizations:
+
+1. **Precompute `degreesPerPixel` as uniform** - Currently each pixel computes `length(hitPoint - eyePosition)` + divisions. Using screen-center value for all pixels would save significant ALU. Line width varies <5% across screen, not noticeable.
+
+2. **Half-resolution grid pass** - Render grid at 50% resolution, upscale and composite. Grid lines are smooth, would still look acceptable.
+
+3. **Cache grid texture** - Grid only changes with camera, not time. Re-render only when camera moves beyond threshold, composite cached result otherwise.
+
+4. **Geometry-based rendering** - Draw lines as actual WebGPU primitives. Rejected due to z-fighting artifacts and visible corners at intersections.
 
 ## Future Work
 
