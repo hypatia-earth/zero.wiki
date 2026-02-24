@@ -4,5 +4,5 @@ https://github.com/user-attachments/assets/60005474-78c7-4d5f-aab6-8e79fc2daaf5
 
 
 <p align="center" width="100%">
-<video src="https://github.com/user-attachments/assets/60005474-78c7-4d5f-aab6-8e79fc2daaf5" width="100%" controls></video>
+https://github.com/user-attachments/assets/60005474-78c7-4d5f-aab6-8e79fc2daaf5
 </p>
