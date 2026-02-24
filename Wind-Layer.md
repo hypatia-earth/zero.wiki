@@ -1,6 +1,6 @@
 Animated wind flow lines traced on the globe surface. Lines follow the 10m wind field from ECMWF, with color indicating wind speed based on Beaufort scale hazard thresholds.
 
-![wind-01](images/wind-01.gif)
+![wind-01](https://data.hypatia.earth/media/wind-01.gif)
 
 ---
 
