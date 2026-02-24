@@ -2,4 +2,7 @@
 
 https://github.com/user-attachments/assets/60005474-78c7-4d5f-aab6-8e79fc2daaf5
 
-<video src="images/zero.hypatia-202602241000UTC-Inner-Seas-Off-The-West-Coast-Of-Scotland.mp4" autoplay loop muted playsinline></video>
+
+<p align="center" width="100%">
+<video src="https://github.com/user-attachments/assets/60005474-78c7-4d5f-aab6-8e79fc2daaf5" width="100%" controls></video>
+</p>
